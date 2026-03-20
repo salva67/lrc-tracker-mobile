@@ -156,6 +156,8 @@ def ensure_state() -> None:
         "live_zone": "Mitad de cancha",
         "live_note": "",
         "ui_mode": "Móvil / tablet",
+        "pending_note_reset": False,
+        "pending_half_set": None,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -221,6 +223,18 @@ def sync_live_context_from_widgets() -> None:
 
 
 
+def apply_pending_widget_actions() -> None:
+    if st.session_state.pop("pending_note_reset", False):
+        st.session_state.live_note = ""
+        st.session_state["note_widget"] = ""
+
+    pending_half = st.session_state.pop("pending_half_set", None)
+    if pending_half:
+        st.session_state.live_half = str(pending_half)
+        st.session_state["half_widget"] = str(pending_half)
+
+
+
 def register_event(code: str, minute: int, half: str, zone: str, observation: str) -> None:
     match = active_match()
     if not match:
@@ -242,8 +256,7 @@ def register_event(code: str, minute: int, half: str, zone: str, observation: st
     }
     add_event(int(match["id"]), payload)
     st.session_state.live_note = ""
-    if "note_widget" in st.session_state:
-        st.session_state.note_widget = ""
+    st.session_state.pending_note_reset = True
     st.toast(f"Evento registrado: {event['label']}")
 
 
@@ -430,6 +443,7 @@ def render_match_page(match: Optional[Dict]) -> None:
 
 
 def render_live_context(match: Dict, events_df: pd.DataFrame) -> None:
+    apply_pending_widget_actions()
     kpis = build_kpis(events_df)
     c1, c2 = st.columns(2)
     c1.metric("Puntos", f"{kpis['points_for']} - {kpis['points_against']}")
@@ -489,12 +503,10 @@ def render_live_context(match: Dict, events_df: pd.DataFrame) -> None:
     utility_cols = st.columns(2)
     if utility_cols[0].button("🧹 Limpiar observación", use_container_width=True):
         clear_live_note()
-        if "note_widget" in st.session_state:
-            st.session_state.note_widget = ""
+        st.session_state.pending_note_reset = True
         st.rerun()
     if utility_cols[1].button("🔁 Pasar a 2T", use_container_width=True):
-        st.session_state.live_half = "2T"
-        st.session_state.half_widget = "2T"
+        st.session_state.pending_half_set = "2T"
         st.rerun()
 
 
